@@ -341,7 +341,7 @@ function PlannerSettingsPanel({ dataVersion }) {
           <span className="small muted">Usual Commander table</span>
           <select value={draft.bracket ?? ""} onChange={(e) => set("bracket", e.target.value ? Number(e.target.value) : null)}>
             <option value="">Not set</option>
-            {[1, 2, 3, 4, 5].map((b) => <option key={b} value={b}>Bracket {b}</option>)}
+            {[1, 2, 3, 4, 5].map((b) => <option key={b} value={b}>Bracket {b} {BRACKET_LABEL[b]}</option>)}
           </select>
         </label>
         <label className="stack" style={{ gap: 4 }}>

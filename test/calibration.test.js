@@ -103,25 +103,33 @@ describe("calibration: bracket", () => {
     for (const label of ["precon-blight-curse", "precon-lorehold-spirit", "precon-doom-prevails", "precon-temur-roar"]) assert.deepEqual(why(label), ["base"], label);
     assert.deepEqual(why("upgraded-lorehold-spirit"), ["game_changers"]); // 3 Game Changers
     assert.ok(why("upgraded-world-shaper").includes("game_changers"));
-    // Only 3 Game Changers, and its 2-card combo (Chatterfang + Pitiless Plunderer, both on the
-    // battlefield: 8 mana to assemble) is a late one: Bracket 3 by the rules, whatever its author calls it.
-    assert.ok(why("optimized-chatterfang").includes("game_changers"));
-    assert.ok(DECKS["optimized-chatterfang"].power.bracket.reasons.some((r) => r.rule === "combo" && r.floor === 3 && /\(8 mana\)$/.test(r.text)));
-    assert.deepEqual(new Set(why("optimized-edgar-markov")), new Set(["game_changers", "mld"]));
+    // Only 3 Game Changers, but a 2-card combo (Chatterfang + Pitiless Plunderer, 8 mana to assemble):
+    // since 2026-12-14 Bracket 3 allows none at any speed, so Bracket 4 High-Power.
+    assert.deepEqual(why("optimized-chatterfang"), ["combo"]);
+    assert.ok(DECKS["optimized-chatterfang"].power.bracket.reasons.some((r) => r.rule === "game_changers" && r.floor === 3));
+    // Contamination (mass land denial) is Bracket 5 only; its 4 Game Changers alone would be Bracket 4.
+    assert.deepEqual(why("optimized-edgar-markov"), ["mld"]);
+    assert.ok(DECKS["optimized-edgar-markov"].power.bracket.reasons.some((r) => r.rule === "game_changers" && r.floor === 4));
     for (const label of ["optimized-wilhelt", "cedh-tymna-thrasios", "cedh-vivi-storm"]) assert.ok(why(label).includes("game_changers"), label);
+    for (const label of ["cedh-tymna-thrasios", "cedh-vivi-storm"]) assert.ok(why(label).includes("fast_mana_gc"), `${label}: more than 3 fast-mana Game Changers`);
   });
 
-  test("cEDH hint: both cEDH lists, never a precon or an upgraded precon", () => {
+  test("cEDH-like: both cEDH lists, never a precon or an upgraded precon; no 'set 5' hint once the rules give 5", () => {
     for (const d of core) {
-      if (d.group === "cedh") assert.equal(d.power.bracket.cedh_hint, true, d.label);
-      if (d.group === "precon" || d.group === "upgraded") assert.equal(d.power.bracket.cedh_hint, false, d.label);
-      assert.notEqual(d.power.bracket.value, 5, "B5 is never automatic");
+      if (d.group === "cedh") {
+        assert.equal(d.power.bracket.cedh_like, true, d.label);
+        assert.equal(d.power.bracket.cedh_hint, false, `${d.label}: already Bracket 5 by the rules`);
+      }
+      if (d.group === "precon" || d.group === "upgraded") {
+        assert.equal(d.power.bracket.cedh_like, false, d.label);
+        assert.ok(d.power.bracket.value <= 3, d.label);
+      }
     }
   });
 
-  test("Spellbook's tag never raises ours (cEDH lists: Ruthless ≈4, our 4)", () => {
+  test("Spellbook's tag never raises ours (cEDH lists: Ruthless ≈5, our 5)", () => {
     assert.equal(DECKS["cedh-vivi-storm"].combos.result.tag, "R");
-    assert.equal(DECKS["cedh-vivi-storm"].power.bracket.auto, 4);
+    assert.equal(DECKS["cedh-vivi-storm"].power.bracket.auto, 5);
     // the precons: Exhibition (≈1) from Spellbook, 2 from the rules
     for (const label of ["precon-blight-curse", "precon-temur-roar"]) assert.equal(DECKS[label].combos.result.tag, "E");
   });

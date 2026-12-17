@@ -113,7 +113,7 @@ describe("migrations v10-v14", () => {
     ctx.db.exec(`DROP TABLE deck_build_picks; DROP TABLE deck_versions; DROP TABLE wishlist; DROP TABLE value_history; DROP TABLE value_history_binders; DROP TABLE card_history;
       ALTER TABLE binders DROP COLUMN type; ALTER TABLE binders DROP COLUMN cover_scryfall_id; PRAGMA user_version = 9`);
     ctx.db.close();
-    assert.equal(SCHEMA_VERSION, 21);
+    assert.equal(SCHEMA_VERSION, 22);
     for (let i = 0; i < 2; i++) {
       const db = openDb(ctx.file);
       assert.equal(db.prepare("PRAGMA user_version").get().user_version, SCHEMA_VERSION);
@@ -150,6 +150,25 @@ describe("migration v19", () => {
     assert.throws(() => db.prepare("INSERT INTO chats (id, title, deck_id) VALUES ('c3', 'Deck: D', 1)").run(), /UNIQUE/);
     db.prepare("DELETE FROM decks WHERE id = 1").run();
     assert.equal(db.prepare("SELECT deck_id FROM chats WHERE id = 'c2'").get().deck_id, null, "a deleted deck leaves a plain chat");
+    db.close();
+  });
+});
+
+describe("migration v22 (Commander brackets of 2026-12-14)", () => {
+  test("v21 -> v22: a declared 4 (old Optimized) becomes 5 in decks, versions and the planner profile; Game Changer flags reset", () => {
+    const deck = (name, b) => Number(ctx.db.prepare("INSERT INTO decks (name, bracket_declared) VALUES (?, ?)").run(name, b).lastInsertRowid);
+    const ids = [deck("Opt", 4), deck("Clash", 3), deck("Cedh", 5), deck("Auto", null)];
+    ctx.db.prepare("INSERT INTO deck_versions (deck_id, at, actor, summary, hash, card_count, meta, cards) VALUES (?, '2026-01-01', 'user', 's', 'h', 0, ?, '[]')")
+      .run(ids[0], JSON.stringify({ name: "Opt", bracket_declared: 4 }));
+    ctx.db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('planner_profile', ?)").run(JSON.stringify({ formats: ["commander"], bracket: 4 }));
+    ctx.db.prepare("UPDATE cards SET game_changer = 1 WHERE scryfall_id = ?").run(ID.sol);
+    ctx.db.exec("PRAGMA user_version = 21");
+    ctx.db.close();
+    const db = openDb(ctx.file);
+    assert.deepEqual(db.prepare("SELECT bracket_declared AS b FROM decks ORDER BY id").all().map((r) => r.b), [5, 3, 5, null]);
+    assert.equal(JSON.parse(db.prepare("SELECT meta FROM deck_versions").get().meta).bracket_declared, 5);
+    assert.equal(JSON.parse(getAppMeta(db, "planner_profile")).bracket, 5);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM cards WHERE game_changer IS NOT NULL").get().n, 0, "flags re-fetched by the card-facts backfill");
     db.close();
   });
 });

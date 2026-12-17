@@ -91,8 +91,8 @@ describe("bracketOf: floors", () => {
     const b = bracketOf(CMD, deck(), { combos: checked() });
     assert.equal(b.auto, 2);
     assert.equal(b.value, 2);
-    assert.equal(b.label, "Core");
-    assert.equal(b.meaning, "games usually last 8+ turns");
+    assert.equal(b.label, "Battlecruiser");
+    assert.equal(b.meaning, "around eight turns of setup before losing");
     assert.equal(b.partial, false);
     assert.equal(b.display, "2");
     assert.deepEqual(rules(b), ["base"]);
@@ -113,6 +113,31 @@ describe("bracketOf: floors", () => {
     // game_changer 0 (Scryfall says no, e.g. after a list change) wins over the fallback list
     const off = bracketOf(CMD, deck([card("Rhystic Study", { game_changer: 0 })]), { combos: checked() });
     assert.equal(off.auto, 2);
+  });
+
+  test("Game Changers (2026-12-14): 4-6 → 4 High-Power, 7+ → 5 Unlimited", () => {
+    const names = ["Rhystic Study", "Smothering Tithe", "Cyclonic Rift", "Demonic Tutor", "Vampiric Tutor", "Necropotence", "Mana Drain"];
+    const six = bracketOf(CMD, deck(names.slice(0, 6).map((n) => card(n))), { combos: checked() });
+    assert.equal(six.auto, 4);
+    assert.equal(six.label, "High-Power");
+    assert.match(six.reasons[0].text, /^6 Game Changers: .*Bracket 3 allows up to 3, Bracket 4 up to 6$/);
+    const seven = bracketOf(CMD, deck(names.map((n) => card(n, n === "Mana Drain" ? { game_changer: 1 } : {}))), { combos: checked() });
+    assert.equal(seven.auto, 5);
+    assert.equal(seven.label, "Unlimited");
+    assert.match(seven.reasons[0].text, /^7 Game Changers: .*More than 6 means Bracket 5$/);
+  });
+
+  test("fast-mana Game Changers: none in Bracket 3, up to 3 in Bracket 4, more → 5; Sol Ring is none", () => {
+    const one = bracketOf(CMD, deck([card("Mox Diamond"), card("Sol Ring", { game_changer: 0 })]), { combos: checked() });
+    assert.equal(one.auto, 4, "1 Game Changer, but fast mana");
+    assert.equal(one.reasons[0].rule, "fast_mana_gc");
+    assert.match(one.reasons[0].text, /^1 fast-mana Game Changer: Mox Diamond\. Bracket 3 allows none, Bracket 4 up to 3$/);
+    assert.deepEqual(one.reasons[0].cards.map((c) => c.name), ["Mox Diamond"]);
+    const four = bracketOf(CMD, deck(["Mox Diamond", "Chrome Mox", "Mana Vault", "Ancient Tomb"].map((n) => card(n))), { combos: checked() });
+    assert.equal(four.auto, 5);
+    assert.ok(four.reasons.some((r) => r.rule === "fast_mana_gc" && r.floor === 5 && /More than 3 means Bracket 5$/.test(r.text)));
+    // a fast-mana card that is no Game Changer (Sol Ring, Lotus Petal) never counts here
+    assert.equal(bracketOf(CMD, deck([card("Sol Ring", { game_changer: 0 }), card("Lotus Petal", { game_changer: 0 })]), { combos: checked() }).auto, 2);
   });
 
   test("Game Changer flag unknown → partial unless the list or Spellbook knows the card", () => {
@@ -136,27 +161,27 @@ describe("bracketOf: floors", () => {
     assert.equal(b.reasons[0].cards[0].source, "spellbook");
   });
 
-  test("mass land denial → 4 quoting the official definition; single land destruction does not count", () => {
+  test("mass land denial → 5 (Brackets 1-4 allow none) quoting the official definition; single land destruction does not count", () => {
     const b = bracketOf(CMD, deck([card("Armageddon")]), { combos: checked() });
-    assert.equal(b.auto, 4);
+    assert.equal(b.auto, 5);
     assert.equal(b.reasons[0].rule, "mld");
     assert.match(b.reasons[0].text, /Armageddon .*four or more lands per player/);
     const ld = card("Stone Rain", { type_line: "Sorcery", oracle_text: "Destroy target land." });
     assert.equal(bracketOf(CMD, deck([ld]), { combos: checked() }).auto, 2);
   });
 
-  test("extra turns: 1-2 cards info only, 3+ → 3 (chaining heuristic)", () => {
+  test("extra turns: 1 card info only, 2+ → 4 (WotC: at most one extra-turn card below Bracket 4)", () => {
     const turn = (n) => card(`Turn Spell ${n}`, { type_line: "Sorcery", cmc: 5, oracle_text: "Take an extra turn after this one." });
+    const one = bracketOf(CMD, deck([turn(1)]), { combos: checked() });
+    assert.equal(one.auto, 2);
+    assert.ok(one.info.some((l) => /^1 extra-turn card \(Turn Spell 1\): fine up to Bracket 3 unless it is recurred$/.test(l)));
     const two = bracketOf(CMD, deck([turn(1), turn(2)]), { combos: checked() });
-    assert.equal(two.auto, 2);
-    assert.ok(two.info.some((l) => /^2 extra-turn cards .*fine in Bracket 2/.test(l)));
-    const three = bracketOf(CMD, deck([turn(1), turn(2), turn(3)]), { combos: checked() });
-    assert.equal(three.auto, 3);
-    assert.equal(three.reasons[0].rule, "extra_turns");
-    assert.match(three.reasons[0].text, /Chaining likely \(heuristic\)/);
-    // "skip … extra turn" texts are no extra-turn cards
+    assert.equal(two.auto, 4);
+    assert.equal(two.reasons[0].rule, "extra_turns");
+    assert.match(two.reasons[0].text, /^2 extra-turn cards: .*More than one extra turn means Bracket 4/);
+    // a card that also makes a player skip a turn still gives an extra turn
     const skip = card("Skip Turn", { type_line: "Sorcery", oracle_text: "Target player skips their next turn. You take an extra turn after this one." });
-    assert.equal(bracketOf(CMD, deck([turn(1), turn(2), skip]), { combos: checked() }).auto, 3);
+    assert.equal(bracketOf(CMD, deck([turn(1), skip]), { combos: checked() }).auto, 4);
   });
 
   test("tutors never set a floor (info line only)", () => {
@@ -171,20 +196,20 @@ describe("bracketOf: floors", () => {
 
 describe("bracketOf: combos (manaValueNeeded is the only speed signal)", () => {
   const at = (c) => bracketOf(CMD, deck(), { combos: checked({ combos: [combo(c)], combos_total: 1 }) });
-  test("definitely two-card at ≤4 mana → 4; 5 mana with Spellbook speed 4 → 3", () => {
+  test("definitely two-card → 4 at any speed (2026-12-14: no 'before turn six')", () => {
     const fast = at({ manaValueNeeded: 4 });
     assert.equal(fast.auto, 4);
-    assert.match(fast.reasons[0].text, /^2-card combo Piece A \+ Piece B, ≤4 mana \(4 mana\): can end games before turn 6 \(heuristic\)$/);
+    assert.match(fast.reasons[0].text, /^2-card combo Piece A \+ Piece B \(4 mana\): Brackets 1-3 allow none$/);
     assert.equal(fast.reasons[0].source, "spellbook");
     assert.match(fast.reasons[0].url, /^https:\/\/commanderspellbook\.com\/combo\/c-\d+\/$/);
-    const late = at({ manaValueNeeded: 5, speed: 4 });
-    assert.equal(late.auto, 3);
-    assert.match(late.reasons[0].text, /^late 2-card combo .*\(5 mana\)$/);
+    const late = at({ manaValueNeeded: 12, speed: 4 });
+    assert.equal(late.auto, 4);
+    assert.match(late.reasons[0].text, /^2-card combo .*\(12 mana\): Brackets 1-3 allow none$/);
   });
-  test("two-card lock: ≤4 → 4, >4 → 3; a 4-card lock → info only; controlAllOpponents → 4", () => {
+  test("two-card lock → 4 at any cost; a 4-card lock → info only; controlAllOpponents → 4", () => {
     const lock = { produces: ["Lock"], lock: true };
     assert.equal(at({ ...lock, manaValueNeeded: 3 }).auto, 4);
-    assert.equal(at({ ...lock, manaValueNeeded: 6 }).auto, 3);
+    assert.equal(at({ ...lock, manaValueNeeded: 6 }).auto, 4);
     const four = at({ ...lock, cards: ["A", "B", "C", "D"], definitelyTwoCard: false, arguablyTwoCard: false, manaValueNeeded: 3 });
     assert.equal(four.auto, 2);
     assert.ok(four.info.includes("1 combo of 3+ cards (not a bracket rule)"));
@@ -198,41 +223,41 @@ describe("bracketOf: combos (manaValueNeeded is the only speed signal)", () => {
     assert.equal(at({ relevant: false, borderlineRelevant: false }).auto, 2);
     assert.equal(at({ produces: ["Create a 1/1 token"] }).auto, 2);
   });
-  test("extra-turn combo: fast → 4, slow → 3", () => {
+  test("extra-turn combo → 4 at any speed", () => {
     const fast = at({ produces: ["Infinite turns"], extraTurn: true, manaValueNeeded: 4 });
     assert.equal(fast.auto, 4);
     assert.equal(fast.reasons[0].rule, "extra_turn_combo");
     assert.match(fast.reasons[0].text, /^2-card extra-turn combo/);
-    assert.equal(at({ produces: ["Infinite turns"], extraTurn: true, manaValueNeeded: 7 }).auto, 3);
+    assert.equal(at({ produces: ["Infinite turns"], extraTurn: true, manaValueNeeded: 7 }).auto, 4);
   });
 });
 
 describe("bracketOf: combo assembly cost (manaValueNeeded + battlefield pieces)", () => {
-  test("Vito + Exquisite Blood (on the battlefield, 3 + 5) → late combo, 3; Thoracle + Consultation (from hand, 3) → 4", () => {
+  test("Vito + Exquisite Blood (on the battlefield, 3 + 5) and Thoracle + Consultation (from hand, 3) → both 4, mana shown", () => {
     const vito = commander("Vito, Thorn of the Dusk Rose", { cmc: 3, mana_cost: "{2}{B}", colors: "B", color_identity: "B" });
     const blood = card("Exquisite Blood", { cmc: 5, mana_cost: "{4}{B}", color_identity: "B", type_line: "Enchantment" });
     const rows = deck([blood], { cmd: [vito] });
     const vb = combo({ cards: ["Vito, Thorn of the Dusk Rose", "Exquisite Blood"], battlefield: ["Vito, Thorn of the Dusk Rose", "Exquisite Blood"],
       manaValueNeeded: 0, produces: ["Infinite lifeloss"] });
     const b = bracketOf(CMD, rows, { combos: checked({ combos: [vb], combos_total: 1 }) });
-    assert.equal(b.auto, 3);
-    assert.ok(b.reasons.some((r) => r.text === "late 2-card combo Vito, Thorn of the Dusk Rose + Exquisite Blood (8 mana)"), JSON.stringify(b.reasons));
+    assert.equal(b.auto, 4);
+    assert.ok(b.reasons.some((r) => r.text === "2-card combo Vito, Thorn of the Dusk Rose + Exquisite Blood (8 mana): Brackets 1-3 allow none"), JSON.stringify(b.reasons));
     const s8 = scoreOf(CMD, rows, { combos: checked({ combos: [vb] }), bracket: b }).breakdown.find((x) => x.key === "combos");
-    assert.equal(s8.points, WEIGHTS.combos.fast, "8 mana to assemble: fast for the score (≤ fast_mv), late for the bracket");
+    assert.equal(s8.points, WEIGHTS.combos.fast, "8 mana to assemble: fast for the score (≤ fast_mv)");
 
     const thor = card("Thassa's Oracle", { cmc: 2 });
     const cons = card("Demonic Consultation", { cmc: 1 });
     const tc = combo({ cards: ["Thassa's Oracle", "Demonic Consultation"], battlefield: [], manaValueNeeded: 3 });
     const fast = bracketOf(CMD, deck([thor, cons]), { combos: checked({ combos: [tc], combos_total: 1 }) });
     assert.equal(fast.auto, 4);
-    assert.ok(fast.reasons.some((r) => r.text.includes("≤4 mana (3 mana)")));
+    assert.ok(fast.reasons.some((r) => r.rule === "combo" && r.text.includes("(3 mana)")));
   });
 
-  test("a battlefield piece without a known mana value → mana unknown: floor 3, mid weight", () => {
+  test("a battlefield piece without a known mana value → mana unknown: still floor 4, mid weight", () => {
     const c = combo({ cards: ["Piece A", "Piece B"], battlefield: ["Piece A"], manaValueNeeded: 0 });
     const rows = deck();
     const b = bracketOf(CMD, rows, { combos: checked({ combos: [c], combos_total: 1 }) });
-    assert.equal(b.auto, 3);
+    assert.equal(b.auto, 4);
     assert.ok(b.reasons.some((r) => r.text.includes("mana unknown")));
     const sc = scoreOf(CMD, rows, { combos: checked({ combos: [c] }), bracket: b }).breakdown.find((x) => x.key === "combos");
     assert.equal(sc.points, WEIGHTS.combos.mid);
@@ -240,19 +265,19 @@ describe("bracketOf: combo assembly cost (manaValueNeeded + battlefield pieces)"
 });
 
 describe("bracketOf: declared, partial, Spellbook, cEDH", () => {
-  test("declared below the rules warns; B1/B5 only when declared", () => {
+  test("declared below the rules warns; B1 only when declared, B5 by the rules or declared", () => {
     const rows = deck([card("Armageddon")]);
     const b = bracketOf({ ...CMD, bracket_declared: 2 }, rows, { combos: checked() });
     assert.equal(b.value, 2);
-    assert.equal(b.auto, 4);
+    assert.equal(b.auto, 5);
     assert.equal(b.declared, 2);
     assert.equal(b.display, "2");
     assert.equal(b.reasons[0].rule, "declared_below");
     assert.equal(b.reasons[0].level, "warn");
-    assert.match(b.reasons[0].text, /^You set 2, but the rules point to ≥4: Mass land denial: Armageddon/);
-    const five = bracketOf({ ...CMD, bracket_declared: 5 }, rows, { combos: checked() });
+    assert.match(b.reasons[0].text, /^You set 2, but the rules point to ≥5: Mass land denial: Armageddon/);
+    const five = bracketOf({ ...CMD, bracket_declared: 5 }, deck(), { combos: checked() });
     assert.equal(five.value, 5);
-    assert.equal(five.label, "cEDH");
+    assert.equal(five.label, "Unlimited");
     assert.ok(!rules(five).includes("declared_below"));
     const one = bracketOf({ ...CMD, bracket_declared: 1 }, deck(), { combos: checked() });
     assert.equal(one.value, 1);
@@ -261,9 +286,10 @@ describe("bracketOf: declared, partial, Spellbook, cEDH", () => {
     // opts.declared overrides, invalid values mean auto
     assert.equal(bracketOf(CMD, rows, { combos: checked(), declared: 3 }).value, 3);
     assert.equal(bracketOf({ ...CMD, bracket_declared: 7 }, rows, { combos: checked() }).declared, null);
-    // auto never reaches 5
-    const huge = deck(["Rhystic Study", "Smothering Tithe", "Cyclonic Rift", "Demonic Tutor", "Armageddon"].map((n) => card(n)));
-    assert.equal(bracketOf(CMD, huge, { combos: checked({ combos: [combo({ manaValueNeeded: 1 })] }) }).auto, BRACKET_RULES.auto_max);
+    // auto reaches 5 only by breaking a Bracket 4 limit, never 1
+    const huge = deck(["Rhystic Study", "Smothering Tithe", "Cyclonic Rift", "Demonic Tutor"].map((n) => card(n)));
+    assert.equal(bracketOf(CMD, huge, { combos: checked({ combos: [combo({ manaValueNeeded: 1 })] }) }).auto, 4, "4 Game Changers + a fast combo fit High-Power");
+    assert.equal(BRACKET_RULES.as_of, "2026-12-14");
   });
 
   test("combos unchecked → partial '≥' with the reason; stale results are used with their date", () => {
@@ -283,8 +309,8 @@ describe("bracketOf: declared, partial, Spellbook, cEDH", () => {
   test("Spellbook's tag is a second opinion and never raises ours", () => {
     const b = bracketOf(CMD, deck(), { combos: checked({ tag: "R" }) });
     assert.equal(b.value, 2);
-    assert.ok(b.info.includes("Commander Spellbook rates it Ruthless (≈4)"));
-    assert.deepEqual([b.spellbook.tag, b.spellbook.bracket, b.spellbook.status], ["R", 4, "ok"]);
+    assert.ok(b.info.includes("Commander Spellbook rates it Ruthless (≈5)"));
+    assert.deepEqual([b.spellbook.tag, b.spellbook.bracket, b.spellbook.status], ["R", 5, "ok"]);
     const lower = bracketOf(CMD, deck([card("Armageddon")]), { combos: checked({ tag: "C" }) });
     assert.ok(!lower.info.some((l) => /rates it/.test(l)));
     assert.equal(bracketOf(CMD, deck(), { combos: checked({ tag: null }) }).spellbook.bracket, null);
@@ -328,15 +354,16 @@ describe("bracketOf: declared, partial, Spellbook, cEDH", () => {
       ...body.main.map((e) => unresolved(e.card)),
     ];
     const b = bracketOf({ format: null }, rows, { combos: { status: "ok", fetched_at: "2026-10-15T00:00:00Z", result } });
-    assert.equal(b.auto, 4);
+    assert.equal(b.auto, 5, "Armageddon: mass land denial");
     const byRule = (rule) => b.reasons.filter((r) => r.rule === rule);
     assert.deepEqual(byRule("mld")[0].cards.map((c) => c.name), ["Armageddon"]);
     assert.ok(byRule("combo").some((r) => r.floor === 4 && /Demonic Consultation \+ Thassa's Oracle/.test(r.text)));
     assert.ok(byRule("combo").some((r) => r.floor === 3 && r.borderline && /Isochron Scepter/.test(r.text)));
-    assert.match(byRule("game_changers")[0].text, /^2 Game Changers: Thassa's Oracle, Rhystic Study/);
+    // Demonic Consultation joined the Game Changers on 2026-12-14 (counted by name: the rows are unresolved)
+    assert.match(byRule("game_changers")[0].text, /^3 Game Changers: Thassa's Oracle, Demonic Consultation, Rhystic Study/);
     assert.ok(b.info.some((l) => /^1 extra-turn card \(Time Warp\)/.test(l)));
     assert.ok(b.reasons.some((r) => r.text === "1 card not identified: Notacard Xyz"));
-    assert.ok(!b.info.some((l) => /rates it/.test(l)), "R (4) is not above our 4");
+    assert.ok(!b.info.some((l) => /rates it/.test(l)), "R (5) is not above our 5");
   });
 });
 
@@ -520,7 +547,7 @@ describe("scoreOf", () => {
   test("powerOf ties it together", () => {
     const p = powerOf(CMD, deck([card("Rhystic Study")]), { combos: checked() });
     assert.equal(p.bracket.value, 3);
-    assert.deepEqual(p.score.band, { bracket: 3, low: 4.5, high: 7.5 });
+    assert.deepEqual(p.score.band, { bracket: 3, low: 4.5, high: 7 });
     assert.equal(p.legality, p.bracket.legality);
     assert.equal(p.stats.total, 100);
   });

@@ -143,7 +143,7 @@ describe("trimResult (recorded response)", () => {
   test("maps the nested EstimateBracketResult", () => {
     const r = trimResult(FULL.response, FULL.request.body.commanders.concat(FULL.request.body.main).map((e) => e.card));
     assert.equal(r.tag, "R");
-    assert.equal(tagToBracket(r.tag), 4);
+    assert.equal(tagToBracket(r.tag), 5);
     assert.deepEqual(r.gc.sort(), ["Rhystic Study", "Thassa's Oracle"]);
     assert.deepEqual(r.mld, ["Armageddon"]);
     assert.deepEqual(r.extra_turns, ["Time Warp"]);

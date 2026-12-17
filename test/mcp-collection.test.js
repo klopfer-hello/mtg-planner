@@ -616,7 +616,7 @@ describe("mcp-collection.js deck power", () => {
     assert.equal(r.isError, false, r.text);
     assert.match(r.text, /^Draft \(not saved\): commander 1, main 23/);
     assert.match(r.text, /\nStats: 24 cards · lands 20 · avg MV [\d.]+ · curve 0:0 1:1 2:1 3:0 4:0 5:1 6:0 7\+:0 · pips /);
-    assert.match(r.text, /\nBracket: 4 Optimized \(auto; combos checked \d{4}-\d\d-\d\d\) - 2-card combo Sol Ring \+ Counterspell, ≤4 mana \(3 mana\): can end games before turn 6 \(heuristic\)/);
+    assert.match(r.text, /\nBracket: 4 High-Power \(auto; combos checked \d{4}-\d\d-\d\d\) - 2-card combo Sol Ring \+ Counterspell \(3 mana\): Brackets 1-3 allow none/);
     assert.match(r.text, /\nScore [\d.]+\/10: speed [\d.]+\/1 · fast mana [\d.]+\/1\.75 · tutors 0\/1 · combos 1\.5\/2 · interaction/);
     assert.match(r.text, /\nNot Commander-legal: .*not 100/);
     assert.match(r.text, /\nCombos \(Commander Spellbook\): Sol Ring \+ Counterspell \(3 mana\)/);
@@ -653,7 +653,7 @@ describe("mcp-collection.js deck power", () => {
       ],
     });
     assert.equal(saved.isError, false, saved.text);
-    assert.match(saved.text, /\nBracket: 4 Optimized \(auto; combos checked/);
+    assert.match(saved.text, /\nBracket: 4 High-Power \(auto; combos checked/);
     assert.match(saved.text, /\nTarget bracket 3: OVER - 2-card combo Sol Ring \+ Counterspell/);
     assert.match(saved.text, /companion Lightning Bolt/);
     assert.equal(calls.length, before, "the companion is not sent: same request as the draft, cache hit");
@@ -675,7 +675,7 @@ describe("mcp-collection.js deck power", () => {
     try {
       await offEnv.request("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "0" } });
       const r = await offEnv.call("evaluate_deck", { decklist: fresh, target_bracket: 3 });
-      assert.match(r.text, /\nBracket: ≥2 Core \(auto; combos not checked \(combo check is off\)\)/);
+      assert.match(r.text, /\nBracket: ≥2 Battlecruiser \(auto; combos not checked \(combo check is off\)\)/);
       assert.match(r.text, /Target bracket 3: (OK|UNDER).*combos not checked yet/);
     } finally {
       await offEnv.stop();

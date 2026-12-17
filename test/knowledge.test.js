@@ -124,6 +124,17 @@ describe("deck gaps", () => {
     assert.match(gapsText(g, { brief: true }), /^Anchors vs tuned Commander .*lands 20 \(low/);
   });
 
+  test("Bracket 5 (Unlimited) uses the old Optimized cell unless cEDH-like (anchors carry the pre-2026-12-14 labels)", () => {
+    const id = saveDeckRows(ctx.db, { name: "Big Atraxa", format: "commander", rows: [
+      { name: "Atraxa, Praetors' Voice", scryfall_id: ID.atraxa, quantity: 1, board: "commander" },
+      { name: "Forest", scryfall_id: ID.forest, quantity: 30, board: "main" },
+    ] });
+    ctx.db.prepare("UPDATE decks SET bracket_declared = 5 WHERE id = ?").run(id);
+    const g = deckGaps(ctx.db, deckDetail(ctx.db, id));
+    assert.equal(g.anchor.key, "commander:b4");
+    assert.match(g.anchor.label, /^tuned Commander bracket 4 \(old numbering\) decks/);
+  });
+
   test("Pauper decks use the Pauper cell; formats without anchors give null", () => {
     const id = saveDeckRows(ctx.db, { name: "Bolts", format: "pauper", rows: [{ name: "Lightning Bolt", scryfall_id: ID.lightning, quantity: 4, board: "main" }] });
     assert.equal(deckGaps(ctx.db, deckDetail(ctx.db, id)).anchor.key, "pauper");

@@ -17,7 +17,8 @@ const fmtScore = (n) => { const h = halfStep(n); return Number.isInteger(h) ? St
 const fmtPct = (x) => (x == null ? "—" : `${Math.round(x * 100)}%`);
 const fmtNum1 = (n) => (n == null ? "—" : String(Math.round(n * 10) / 10));
 const fmtNum2 = (n) => (n == null ? "—" : String(Math.round(n * 100) / 100));
-const BRACKET_LABEL = { 1: "Exhibition", 2: "Core", 3: "Upgraded", 4: "Optimized", 5: "cEDH" };
+/** WotC names since the 2026-12-14 update (lib/power.js BRACKET_RULES). */
+const BRACKET_LABEL = { 1: "Exhibition", 2: "Battlecruiser", 3: "Clash", 4: "High-Power", 5: "Unlimited" };
 
 /** {bracket, score, legality, combos} of a deck detail; all null for a non-commander deck. */
 function deckPowerOf(deck) {
@@ -88,10 +89,11 @@ function PowerListBadge({ d }) {
 
 const REASON_SHORT = {
   game_changers: (r) => plural(asList(r.cards).length || 1, "Game Changer"),
+  fast_mana_gc: (r) => plural(asList(r.cards).length || 1, "fast-mana Game Changer"),
   mld: () => "mass land denial",
-  extra_turns: (r) => plural(asList(r.cards).length || 3, "extra-turn card"),
-  combo: (r) => (r.floor >= 4 ? "a fast two-card combo" : "a two-card combo"),
-  extra_turn_combo: (r) => (r.floor >= 4 ? "a fast extra-turn combo" : "an extra-turn combo"),
+  extra_turns: (r) => plural(asList(r.cards).length || 2, "extra-turn card"),
+  combo: (r) => (r.floor >= 4 ? "a two-card combo" : "a borderline two-card combo"),
+  extra_turn_combo: (r) => (r.floor >= 4 ? "a two-card extra-turn combo" : "a borderline extra-turn combo"),
 };
 const CAT_WORDS = {
   speed: ["a low curve", "a high curve"],
@@ -275,7 +277,7 @@ function PowerSheet({ deck, onClose, onChanged }) {
                 <button key={n} type="button" aria-pressed={b.declared === n} disabled={busy} onClick={() => declare(n)} title={`${n} ${BRACKET_LABEL[n]}`}>{n}</button>
               ))}
             </div>
-            <p className="small muted" style={{ margin: 0 }}>Brackets 1 (Exhibition) and 5 (cEDH) are about intent, so only you set them. The app never picks them.</p>
+            <p className="small muted" style={{ margin: 0 }}>Bracket 1 (Exhibition) is about intent, so only you set it. The app picks 5 (Unlimited) only when a deck breaks a Bracket 4 limit; set it yourself for a cEDH table.</p>
           </section>
         )}
 
@@ -285,7 +287,7 @@ function PowerSheet({ deck, onClose, onChanged }) {
             {s.note && <p className="small muted" style={{ margin: 0 }}>{s.note}.</p>}
             {s.unknown > 0 && <p className="small muted" style={{ margin: 0 }}>{plural(s.unknown, "card")} not known yet: they add nothing.</p>}
             <ScoreBreakdown score={s} />
-            <p className="small muted" style={{ margin: 0 }}>Score bands follow the <a href="https://playgroup.gg/commander/bracket-calculator" target="_blank" rel="noopener noreferrer">playgroup.gg</a> calculator. Tap a row for its cards.</p>
+            <p className="small muted" style={{ margin: 0 }}>Score bands are based on the <a href="https://playgroup.gg/commander/bracket-calculator" target="_blank" rel="noopener noreferrer">playgroup.gg</a> calculator, re-fitted to the December 2026 brackets. Tap a row for its cards.</p>
           </section>
         )}
 

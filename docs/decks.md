@@ -126,7 +126,7 @@ you need on the table besides the cards:
 
 ## Bracket and power score
 
-Commander decks get two badges at the top, for example **B3 Upgraded** and
+Commander decks get two badges at the top, for example **B3 Clash** and
 **6.5/10**. Tap one for the details. Other formats only get the stats.
 
 A deck counts as a Commander deck when its format is Commander/EDH/cEDH, or
@@ -136,41 +136,51 @@ when it has no format (ManaBox decks) but has a commander or about 100 cards.
 
 The bracket follows WotC's official
 [Commander Brackets](https://magic.wizards.com/en/formats/commander) (rules as
-of 9 Feb 2026). The app only uses rules it can show you, and it names the
-cards behind each one:
+of [14 Dec 2026](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)).
+The app only uses rules it can show you, and it names the cards behind each one.
+
+| Bracket | Name | WotC's idea |
+| --- | --- | --- |
+| 1 | Exhibition | about nine turns of setup before losing |
+| 2 | Battlecruiser | about eight turns |
+| 3 | Clash | about seven turns |
+| 4 | High-Power | about five turns |
+| 5 | Unlimited | no limits, everyone is trying to win (cEDH included) |
 
 | What the deck has | Bracket at least |
 | --- | --- |
 | Nothing below | 2 |
-| 1-3 **Game Changers** (WotC's list, 53 cards) | 3 |
-| 4 or more Game Changers | 4 |
-| **Mass land denial** (Armageddon, Blood Moon, …) | 4 |
-| 3 or more **extra-turn** cards (1-2 are fine) | 3 |
-| A **2-card combo** that wins or goes infinite and costs 4 mana or less to assemble | 4 |
-| A slower 2-card combo, or one that only "arguably" needs 2 cards | 3 |
+| 1-3 **Game Changers** (WotC's list, 59 cards) | 3 |
+| 4-6 Game Changers | 4 |
+| 7 or more Game Changers | 5 |
+| 1-3 **fast-mana Game Changers** (Mox Diamond, Ancient Tomb, Gaea's Cradle, …; Sol Ring is none) | 4 |
+| 4 or more fast-mana Game Changers | 5 |
+| 2 or more **extra-turn** cards (1 is fine) | 4 |
+| A **2-card combo** that wins, goes infinite or locks, at any speed | 4 |
+| A combo that only "arguably" needs 2 cards | 3 |
+| **Mass land denial** (Armageddon, Blood Moon, …) | 5 |
 
-"Costs to assemble" = the mana the combo needs (Commander Spellbook) plus
-the mana value of every piece that must already be on the battlefield. So
-Thassa's Oracle + Demonic Consultation (3) counts as fast, Vito + Exquisite
-Blood (3 + 5 = 8) as a slower combo.
-
-- **Brackets 1 and 5 are your call.** They are about intent, so the app
-  never sets them. Pick one in the details ("Auto" or 1-5); a ✎ shows it.
-  If you pick a lower one than the rules give, the app tells you why.
+- **Bracket 1 is your call.** It is about intent, so the app never sets it.
+  The app sets 5 only when a deck breaks a Bracket 4 limit. Pick a bracket
+  yourself in the details ("Auto" or 1-5); a ✎ shows it. If you pick a lower
+  one than the rules give, the app tells you why.
 - Very fast decks get a hint: **"Looks cEDH-like"**. Set 5 yourself if you
   agree.
 - **Tutors don't change the bracket** (WotC dropped that rule on
   21 Oct 2025). They only count toward the score.
 - **"≥3"** means "at least 3": the combo check hasn't run yet (offline, off
   or still loading) or some cards aren't identified. It can only go up.
-- The 2-card combo and extra-turn rules are the app's reading of WotC's
-  "no two-card combos before turn 6" and "no chaining extra turns". They are
-  marked as heuristics.
+- The extra-turn rule follows WotC's own rule of thumb ("no more than one
+  extra-turn card per deck").
 - **Not legal** (red badge): banned cards, cards outside the commander's
   colours, duplicates, not 100 cards, or commanders that can't pair. It never
   changes the bracket number.
 - Commander Spellbook's own estimate is shown as a second opinion only. It
   never raises the app's bracket.
+- **Update of 14 Dec 2026:** the old Brackets 4 (Optimized) and 5 (cEDH) became
+  the new 5, so a bracket you had set to 4 is now 5. Bracket 3 no longer allows
+  fast-mana Game Changers or 2-card combos, so some old Bracket 3 decks are now 4.
+  Brackets you left on "Auto" follow the new rules on their own.
 
 ### The power score (1-10)
 
@@ -193,7 +203,8 @@ The score says how strong the deck is *inside* its bracket. It is
   note says why, e.g. "Score is high for Bracket 2 because of fast mana".
   The usual ranges follow the
   [playgroup.gg bracket calculator](https://playgroup.gg/commander/bracket-calculator):
-  Brackets 1-2 about 1-4.5, Bracket 3 about 4.5-7.5, Bracket 4 about 7-9.5.
+  re-fitted to the December 2026 brackets: Brackets 1-2 about 1-4.5,
+  Bracket 3 about 4.5-7, Bracket 4 about 6-8.5, Bracket 5 about 7-10.
 - Unknown cards add nothing and are listed. Without the combo check the
   combos part is 0 and the score shows **"≥"**.
 - The weights were tuned on 14 public decklists (WotC precons, upgraded
@@ -226,7 +237,10 @@ The planner can measure a deck in two ways (also part of `evaluate_deck`):
   of the same format and bracket. The numbers come from about 440 decklists
   (Archidekt by bracket, WotC precons, MTGO Pauper lists), counted with the
   app's own card roles, so your deck and the reference are measured the same
-  way. Every LOW gap comes with your free cards that fill it.
+  way. Every LOW gap comes with your free cards that fill it. The Archidekt
+  lists still carry their authors' brackets from before 14 Dec 2026, so a
+  Bracket 5 deck that doesn't look cEDH-like is compared with the old
+  Bracket 4 (Optimized) lists.
 - **Goldfish** (`simulate_deck`): 10 000 solo games with London mulligans,
   one land a turn and the deck's own mana sources. It reports keepable hands,
   land drops on turns 3 and 4, colour screw on turn 4, flood on turn 6,

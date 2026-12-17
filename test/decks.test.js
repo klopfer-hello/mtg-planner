@@ -9,7 +9,6 @@ import { deckToText, exportDeck } from "../lib/decktext.js";
 import { eurForFinish, eurOfPrinting } from "../lib/prices.js";
 import { DECK_NOTES_MAX, addDeckCard, bulkDeckCards, setCommander, setDeckNotes, updateDeckCard } from "../lib/deckedit.js";
 import { listDeckVersions } from "../lib/deckhistory.js";
-import { CEDH_HINT } from "../lib/power.js";
 import { SPELLBOOK_PARSER, deckPayloadRows, spellbookRequest } from "../lib/spellbook.js";
 import { upsertCards } from "../lib/db.js";
 import { ID, seedCards, seedCollection, stubScryfall, tempDb } from "./fixtures.js";
@@ -539,7 +538,7 @@ describe("deck power", () => {
     assert.equal(stale.combos.status, "stale");
     assert.equal(stale.combos.needs_fetch, true);
     assert.equal(stale.power.bracket.auto, 4);
-    assert.match(deckToText(stale), /\nBracket: 4 Optimized \(auto; combos from 2020-01-01\)/);
+    assert.match(deckToText(stale), /\nBracket: 4 High-Power \(auto; combos from 2020-01-01\)/);
   });
 
   test("declared bracket wins the display; the memo follows deck changes", () => {
@@ -550,7 +549,7 @@ describe("deck power", () => {
     assert.equal(d.power.bracket.value, 2);
     assert.equal(d.power.bracket.auto, 4);
     assert.ok(d.power.bracket.reasons.some((r) => r.rule === "declared_below"));
-    assert.match(deckToText(d), /\nBracket: 2 Core \(set by the user; rules: 4; combos checked/);
+    assert.match(deckToText(d), /\nBracket: 2 Battlecruiser \(set by the user; rules: 4; combos checked/);
     assert.equal(listDecks(ctx.db)[0].bracket, 2);
     ctx.db.prepare("UPDATE decks SET bracket_declared = NULL WHERE id = ?").run(id);
     updateDeckCard(ctx.db, id, { name: "Counterspell", board: "main", quantity: 0 });
@@ -596,8 +595,8 @@ describe("deck power", () => {
     const lines = deckToText(deckDetail(ctx.db, id)).split("\n");
     const at = lines.findIndex((l) => l.startsWith("Value:"));
     assert.match(lines[at + 1], /^Stats: 34 cards · lands 30 · avg MV [\d.]+ · curve 0:0 1:2 2:1 3:0 4:0 5:0 6:0 7\+:0 · pips .* \/ sources /);
-    assert.match(lines[at + 2], /^Bracket: 4 Optimized \(auto; combos checked \d{4}-\d\d-\d\d\) - 2-card combo Sol Ring \+ Counterspell, ≤4 mana \(3 mana\)/);
-    assert.match(lines[at + 2], /Spellbook: Ruthless \(≈4\)/);
+    assert.match(lines[at + 2], /^Bracket: 4 High-Power \(auto; combos checked \d{4}-\d\d-\d\d\) - 2-card combo Sol Ring \+ Counterspell \(3 mana\): Brackets 1-3 allow none/);
+    assert.match(lines[at + 2], /Commander Spellbook rates it Ruthless \(≈5\)/);
     assert.match(lines[at + 3], /^Score [\d.]+\/10: speed [\d.]+\/1 · fast mana 0\.2\/1\.75 · tutors 0\/1 · combos 1\.5\/2 · interaction [\d.]+\/1 · draw [\d.]+\/1 · ramp [\d.]+\/0\.75 · mana base [\d.]+\/0\.5/);
     assert.match(lines[at + 4], /^Not Commander-legal: .*Lightning Bolt/);
   });
@@ -605,7 +604,7 @@ describe("deck power", () => {
   test("powerLines while combos are unchecked: ≥ and the reason once", () => {
     const d = deckDetail(ctx.db, commanderDeck());
     const [, bracket, score] = powerLines(d);
-    assert.match(bracket, /^Bracket: ≥2 Core \(auto; combos not checked \(pending\)\) - No rule pushes it higher/);
+    assert.match(bracket, /^Bracket: ≥2 Battlecruiser \(auto; combos not checked \(pending\)\) - No rule pushes it higher/);
     assert.equal(bracket.match(/combos not checked/g).length, 1);
     assert.match(score, /^Score ≥[\d.]+\/10: /);
     assert.equal(scoreText(null), null);
@@ -618,19 +617,19 @@ describe("deck power", () => {
     assert.equal(bracketVerdict(power, 4), "Target bracket 4: OK");
     assert.match(bracketVerdict(power, 3), /^Target bracket 3: OVER - 2-card combo Sol Ring \+ Counterspell/);
     assert.match(bracketVerdict(power, 2), /^Target bracket 2: OVER - /);
-    assert.match(bracketVerdict(power, 5), /^Target bracket 5: UNDER - not cEDH-like.*weakest: /);
-    // The thresholds in the text are CEDH_HINT's (not a stale copy).
-    assert.ok(bracketVerdict(power, 5).includes(`≥${CEDH_HINT.fast_mana} fast mana`));
-    assert.ok(bracketVerdict(power, 5).includes(`avg MV ≤ ${CEDH_HINT.avg_mv})`));
-    // A deck the user set to 5 fits target 5.
+    // Bracket 5 has no limits: never OVER; a weak deck is UNDER with its weakest categories.
+    assert.match(bracketVerdict(power, 5), /^Target bracket 5: UNDER - the rules give 4 High-Power, score [\d.]+; weakest: /);
+    // A deck the user set to 5, a cEDH-like one or one at 5 by the rules fits target 5.
     assert.match(bracketVerdict({ ...power, bracket: { ...power.bracket, declared: 5, cedh_hint: false } }, 5), /^Target bracket 5: OK \(the user set Bracket 5\)/);
+    assert.match(bracketVerdict({ ...power, bracket: { ...power.bracket, cedh_like: true } }, 5), /^Target bracket 5: OK \(looks cEDH-like\)/);
+    assert.equal(bracketVerdict({ ...power, bracket: { ...power.bracket, auto: 5 } }, 5), "Target bracket 5: OK");
     assert.equal(bracketVerdict(power, 0), null);
     assert.equal(bracketVerdict(power, "x"), null);
 
     const plain = deckDetail(ctx.db, commanderDeck([{ name: "Serra Angel", scryfall_id: ID.serra, quantity: 1, board: "main" }])); // another key, no cache: ≥2
     assert.match(bracketVerdict(plain.power, 2), /^Target bracket 2: OK \(combos not checked yet: it may still go up\)$/);
     assert.match(bracketVerdict(plain.power, 1), /^Target bracket 1: OK \(no rule pushes it above 2; Bracket 1 is about intent\)/);
-    assert.match(bracketVerdict(plain.power, 4), /^Target bracket 4: UNDER - the rules give 2 Core, score [\d.]+; weakest: .+\(.+\)/);
+    assert.match(bracketVerdict(plain.power, 4), /^Target bracket 4: UNDER - the rules give 2 Battlecruiser, score [\d.]+; weakest: .+\(.+\)/);
     assert.match(bracketVerdict({ commander: false, bracket: null }, 3), /not a Commander deck/);
   });
 

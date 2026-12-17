@@ -38,7 +38,7 @@ export const CARDS_SCHEMA = {
 const POWER_TEXT_HELP =
   "Power lines: 'Stats:' (cards, lands, avg mana value, curve, colour pips vs land sources); for Commander decks also " +
   "'Bracket: N <label> (...) - <the rules that set it, with cards>' (≥N = combos not checked yet, may be higher; tutors " +
-  "never set the bracket; Brackets 1 and 5 are only set by the user, the app hints 'looks cEDH-like'; Commander " +
+  "never set the bracket; 1 Exhibition, 2 Battlecruiser, 3 Clash, 4 High-Power, 5 Unlimited (WotC 2026-12-14); Bracket 1 is only set by the user, 5 = a Bracket 4 limit broken or set by the user, the app hints 'looks cEDH-like'; Commander " +
   "Spellbook's own rating is a second opinion only), 'Score x/10: <8 categories points/max>' and 'Not Commander-legal: ...' " +
   "when there are problems. 'Tokens & extras:' = tokens to have ready (~estimate, owned copies) and counters/dice/markers the cards need.";
 

@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   classifyCard, classifyByName, mergeSpellbook, clearClassifyMemo, hasTag, tagOf, isLand, textOf, normName,
-  GC_FALLBACK, FAST_MANA, MLD_LIST, FREE_INTERACTION_EXTRA, CARD_TAGS,
+  GC_FALLBACK, FAST_MANA_GC, isFastManaGc, FAST_MANA, MLD_LIST, FREE_INTERACTION_EXTRA, CARD_TAGS,
 } from "../lib/cardclass.js";
 
 const FIXTURE = JSON.parse(readFileSync(new URL("./fixtures/cards-classify.json", import.meta.url), "utf8"));
@@ -183,12 +183,20 @@ test("extra turns; skip-before-take does not count", () => {
   assert.ok(!hasTag(classifyCard(skipFirst), "extra_turn"));
 });
 
-test("Game Changers: Scryfall flag first, GC_FALLBACK only for unknown flags (53 as of 2026-02-09)", () => {
-  assert.equal(GC_FALLBACK.length, 53);
-  assert.equal(new Set(GC_FALLBACK.map(normName)).size, 53);
-  // the recorded is:gamechanger answer is exactly the fallback list
+test("Game Changers: Scryfall flag first, GC_FALLBACK only for unknown flags (59 as of 2026-12-14)", () => {
+  assert.equal(GC_FALLBACK.length, 59);
+  assert.equal(new Set(GC_FALLBACK.map(normName)).size, 59);
+  // the recorded is:gamechanger answer (flags updated to 2026-12-14) is the fallback list minus the
+  // five cards added on 2026-12-14 that the 2026-10-15 recording does not hold
   const flagged = FIXTURE.cards.filter((c) => c.game_changer === 1).map((c) => normName(c.name)).sort();
-  assert.deepEqual(flagged, GC_FALLBACK.map(normName).sort());
+  const notRecorded = ["Demonic Consultation", "Displacer Kitten", "Griselbrand", "Sylvan Primordial", "Tainted Pact"].map(normName);
+  assert.deepEqual(flagged, GC_FALLBACK.map(normName).filter((n) => !notRecorded.includes(n)).sort());
+  for (const n of ["Biorhythm", "Coalition Victory", "Consecrated Sphinx", "Panoptic Mirror"]) assert.ok(!GC_FALLBACK.includes(n), `${n} left the list`);
+  // WotC's "Permanent Fast Mana" Game Changers: all on the list
+  assert.equal(FAST_MANA_GC.length, 12);
+  for (const n of FAST_MANA_GC) assert.ok(GC_FALLBACK.includes(n), n);
+  assert.equal(isFastManaGc("Mox Diamond"), true);
+  assert.equal(isFastManaGc("Sol Ring"), false);
   assert.equal(tagOf(classifyCard(card("Rhystic Study")), "game_changer").source, "scryfall");
   const unknown = { ...card("Rhystic Study"), scryfall_id: null, game_changer: null };
   assert.deepEqual(tagOf(classifyCard(unknown), "game_changer"), { tag: "game_changer", source: "list", why: "gc_list" });

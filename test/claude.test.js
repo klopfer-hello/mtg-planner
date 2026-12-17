@@ -182,12 +182,13 @@ describe("planner prompt", () => {
     assert.match(PLANNER_PROMPT, /No tables/);
     assert.match(PLANNER_PROMPT, /Never list the whole deck/);
     assert.match(PLANNER_PROMPT, /no text before or between tool calls/);
-    // 4049 chars with the v1.3.0 rules (get_cards, 600 characters, answer summary, workflow) + the commander-plan rule (#084).
-    assert.ok(PLANNER_PROMPT.length < 4450, `prompt stays short (${PLANNER_PROMPT.length} chars)`);
+    // 4049 chars with the v1.3.0 rules (get_cards, 600 characters, answer summary, workflow) + the commander-plan rule (#084)
+    // + the bracket names of 2026-12-14 (4476).
+    assert.ok(PLANNER_PROMPT.length < 4500, `prompt stays short (${PLANNER_PROMPT.length} chars)`);
   });
 
-  test("brackets: evaluate_deck before save_deck for a target bracket, tutors and B1/B5 rules", () => {
-    for (const s of ["evaluate_deck", "get_deck/evaluate_deck", "run evaluate_deck before save_deck", "OVER", "Tutors don't limit brackets", "B1/B5 are the user's call"]) {
+  test("brackets: evaluate_deck before save_deck for a target bracket, the 2026-12-14 names, tutors and B1 rules", () => {
+    for (const s of ["evaluate_deck", "get_deck/evaluate_deck", "run evaluate_deck before save_deck", "OVER", "2 Battlecruiser, 3 Clash, 4 High-Power, 5 Unlimited", "Tutors don't limit them", "B1 is the user's call"]) {
       assert.ok(PLANNER_PROMPT.includes(s), `prompt mentions ${s}`);
     }
     assert.match(PLANNER_PROMPT, /get_deck, evaluate_deck, shopping_list/, "evaluate_deck in the Tools line");

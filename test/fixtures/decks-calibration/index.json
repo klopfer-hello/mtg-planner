@@ -1,5 +1,5 @@
 {
- "_note": "Calibration set (plan v0.7.0 §5). expected = the auto bracket by the app's rules; band = the group's score band. Sources and authors: NOTICE.md and each list's header.",
+ "_note": "Calibration set (plan v0.7.0 §5). expected = the auto bracket by the app's rules (WotC brackets of 2026-12-14); band = the group's score band. Sources and authors: NOTICE.md and each list's header.",
  "decks": [
   {
    "label": "precon-blight-curse",
@@ -39,27 +39,27 @@
   {
    "label": "optimized-chatterfang",
    "group": "optimized",
-   "expected": 3
+   "expected": 4
   },
   {
    "label": "optimized-edgar-markov",
    "group": "optimized",
-   "expected": 4
+   "expected": 5
   },
   {
    "label": "optimized-wilhelt",
    "group": "optimized",
-   "expected": 4
+   "expected": 5
   },
   {
    "label": "cedh-tymna-thrasios",
    "group": "cedh",
-   "expected": 4
+   "expected": 5
   },
   {
    "label": "cedh-vivi-storm",
    "group": "cedh",
-   "expected": 4
+   "expected": 5
   },
   {
    "label": "edge-precon-world-shaper",
