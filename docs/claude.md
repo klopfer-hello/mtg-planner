@@ -43,6 +43,9 @@ with exactly two MCP servers:
   - `rules_lookup` and `get_rulings`: the Comprehensive Rules and card rulings,
     so rules answers cite a rule number.
   - `meta_decks` and `compare_to_meta`: the Pauper tournament meta from MTGO.
+  - `precon_decks`: the official precon decklists (MTGJSON), also brand-new
+    ones. A precon you own is added in the app, not by the planner
+    ([decks.md](decks.md#official-precons)).
   `save_deck` refuses a new Commander or Pauper deck that breaks its format's
   rules and starts its answer with a short summary the planner repeats.
 - **[bmurdock/scryfall-mcp](https://github.com/bmurdock/scryfall-mcp)** gives

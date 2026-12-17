@@ -2,8 +2,9 @@
 // alone. Tournament lists (meta_decks, compare_to_meta), structural gaps of a deck
 // against anchors from public lists (deck_gaps), a goldfish simulation
 // (simulate_deck), rules and rulings (rules_lookup, get_rulings), new cards
-// (recent_cards), combos the collection already holds (owned_combos) and what
-// other players run with a commander (commander_staples).
+// (recent_cards), combos the collection already holds (owned_combos), what
+// other players run with a commander (commander_staples) and the official
+// precon decklists (precon_decks, MTGJSON).
 //
 // Every web source is cached in the app DB and fetched on demand; a failed
 // fetch answers from the cache (or says so) instead of failing the turn.
@@ -20,6 +21,7 @@ import { eurOfPrinting } from "../../lib/prices.js";
 import { cardRulings, ensureRules, rulesLookup } from "../../lib/rules.js";
 import { commanderStaples } from "../../lib/edhrec.js";
 import { findCombos, ownedNames } from "../../lib/ownedcombos.js";
+import { preconDeck, preconIndex, searchPrecons } from "../../lib/precons.js";
 import { recentCards } from "../../lib/recentcards.js";
 import { cardBlock } from "./collection.js";
 import { draftDeck } from "../../lib/deckpower.js";
@@ -225,7 +227,55 @@ export const TOOLS = [
     annotations: { title: "Compare with the meta", readOnlyHint: true, openWorldHint: true },
     run: compareToMetaTool,
   },
+  {
+    name: "precon_decks",
+    description:
+      "Official preconstructed decks (Commander precons, starter/theme decks; MTGJSON, also ones newer than your knowledge). " +
+      "With query: matching decks (name, set, code), newest first. With deck (file or exact name from that list): its full list with " +
+      "exact printings and which cards the user owns. A precon the user OWNS is added in the app (Decks → Import decklist → " +
+      "Official precon): that adds the cards to the collection and creates the built deck; tell the user so instead of save_deck.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Words of the deck or set name, e.g. \"star trek\", \"borg\", \"TRC\"." },
+        deck: { type: "string", description: "A deck's file (e.g. WeAreTheBorg_TRC) or exact name from the list." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Precon decklists", readOnlyHint: true, openWorldHint: true },
+    run: preconDecksTool,
+  },
 ];
+
+const preconLine = (x) => `${x.file} · ${x.name} · ${x.set_name ? `${x.set_name} ` : ""}(${x.code}) · ${x.type ?? "deck"} · ${x.released ?? "?"}`;
+
+async function preconDecksTool(args) {
+  const d = getDb();
+  try {
+    if (args.deck) {
+      const want = String(args.deck).trim();
+      const { decks } = await preconIndex(d);
+      const hit = decks.find((x) => x.file === want) ?? decks.find((x) => x.name.toLowerCase() === want.toLowerCase());
+      if (!hit) throw new ToolError(`No precon "${want}"; search with query first.`);
+      const p = await preconDeck(d, hit.file);
+      const alloc = allocation(d);
+      let owned = 0;
+      const lines = p.text.split("\n").map((l) => {
+        const m = /^\d+ (.+?) \(/.exec(l);
+        if (!m || !ownText(d, alloc, m[1]).startsWith("owned")) return l;
+        owned++;
+        return `${l} · owned`;
+      });
+      return `${preconLine(p)}: ${p.count} cards, ${owned} of ${p.cards.length} different cards owned.\n${lines.join("\n")}`;
+    }
+    const r = await searchPrecons(d, args.query ?? "", { limit: 25 });
+    if (!r.decks.length) return `No precon matches "${args.query ?? ""}".`;
+    return [`${r.total} precons match${r.total > r.decks.length ? ` (newest ${r.decks.length} shown)` : ""}${r.stale ? " (cached list, MTGJSON not reachable)" : ""}:`, ...r.decks.map(preconLine)].join("\n");
+  } catch (err) {
+    if (err instanceof ToolError) throw err;
+    throw new ToolError(err.message);
+  }
+}
 
 async function simulateDeckTool(args) {
   const d = getDb();

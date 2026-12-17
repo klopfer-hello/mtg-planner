@@ -27,6 +27,7 @@ score) work.
   (a precon): tick **I own these cards**, and the cards go into your
   collection too, in the deck's box (see
   [collection.md](collection.md#adding-a-card-list)).
+- An **official precon**: see [below](#official-precons).
 - Let Claude build one in the [planner](claude.md); it is saved as an *idea*.
 - ManaBox **deck binders** become decks automatically on import (see
   [collection.md](collection.md#importing-from-manabox)).
@@ -42,6 +43,17 @@ score) work.
   set as commander, move to another board, copies − / +, remove.
 
 Decks can be exported as a text list you can import elsewhere.
+
+### Official precons
+
+**Import decklist → Official precon**: type a deck or set name (e.g. *Borg*,
+*Star Trek*) and pick the deck. Its list fills in with the exact printings
+(foil commander included), the format and the name. Bought it? Leave **I own
+these cards** ticked: the cards go into your collection in the deck's box and
+the deck is saved as built, in one step you can undo (Settings → Collection →
+Recent changes). The lists come from [MTGJSON](https://mtgjson.com), so even
+brand-new precons are there; the [planner](claude.md) reads them too
+(`precon_decks`).
 
 ## Favourites and filters
 
@@ -420,6 +432,8 @@ same-origin request.
 | Route | |
 | --- | --- |
 | `GET /api/decks/:id` | the deck; adds `cover: {scryfall_id, name, image_small, image_normal, image_art, source}` (`source` is `commander` or `top`; null without a card image; the rows of `GET /api/decks` carry it too) and `accessories: {status, tokens: [{key, name, type_line, pt, colors, oracle_text, image_small, scryfall_ids, source, from: [{name, quantity, side?}], estimate, estimate_note, side_only?, owned: {quantity, binders: [{binder, quantity}]}}], markers: [{key, label, kind, note?, sizes?, from, side_only?}], maybe_skipped, unknown}`; `status` is `ok`, `pending` (token data is being fetched: read again after a few seconds) or `unavailable` (card text only); locked binders: `box {binder, via}` (the box this deck owns), per card `in_locked` `[{binder, deck_id, deck_name, quantity}]` (locked binders of other decks or nobody holding it) and `in_use_locked` (the part of `in_use` lying there), `in_use_locked_count` (the list rows carry it too); per card `to_buy` and `in_use`, deck `to_buy_count`, `to_buy_eur`, `in_use_count`, `in_use_eur` (list rows too), and `shopping.in_use[]` items add `boxes` and `in_box` |
+| `GET /api/precons?q=&limit=` | official precons from MTGJSON matching every word of `q` (name, set, code, type), newest first: `{decks: [{file, name, code, set_name, type, released}], total, fetched_at, stale?}`; 502 when MTGJSON can't be reached and nothing is cached |
+| `GET /api/precons/:file` | one precon: the fields above plus `format` (`commander` or null), `cards: [{name, quantity, board, set, collector_number, finish}]`, `count` and `text` (the decklist for `POST /api/collection/import-list`); 404 unknown deck |
 | `POST /api/decks/evaluate` | also returns `accessories` for the draft |
 | `GET /api/decks/:id/guide` | `{status: none\|pending\|ready, started_at, error, notes_error, claude, guide}`; `guide` = the newest `{id, created_at, kind: full\|facts, model, cost_usd, stale, guide: {deck, commander, colours, counts, curve, types, value_eur, power, techniques: [{key, name, what, tip, cards, count}], glossary, tokens, combos, key_cards: [{name, why, image}], strategy: {summary, how_it_wins, game_plan: {early, mid, late}, mulligan: {keep, ship}, pitfalls, practice} \| null}}`; `stale` = the deck has a newer history version; `error` = the last failed Claude part |
 | `GET /api/decks/:id/guide.pdf` | the newest guide as an A4 PDF download (`<deck> - guide.pdf`; lib/guidepdf.js, card pictures from cards.scryfall.io, skipped offline); 404 without a guide |

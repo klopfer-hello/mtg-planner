@@ -10,6 +10,7 @@ import { addDeckCard, bulkDeckCards, setCommander, updateDeckCard } from "../../
 import { bracketVerdict, deckComboRequest, evaluateDraft } from "../../lib/deckpower.js";
 import { buyListText, exportDeck } from "../../lib/decktext.js";
 import { deckDetail, listDecks, saveDeck, shoppingList } from "../../lib/decks.js";
+import { preconDeck, searchPrecons } from "../../lib/precons.js";
 import { deckToBinder } from "../../lib/binders.js";
 import { buildChecklist, clearBuildPicks, pickedKeys, setBuildPick } from "../../lib/deckbuild.js";
 import { deckVersion, listDeckVersions, recordDeckVersion, restoreDeckVersion } from "../../lib/deckhistory.js";
@@ -80,6 +81,11 @@ export function deckRoutes(router, app) {
     for (const d of decks) if (d.spellbook_request) app.spellbook.ensure(d.spellbook_request);
     return decks;
   });
+
+  // Official precons (MTGJSON): GET /api/precons?q=&limit= → {decks, total, fetched_at, stale?};
+  // GET /api/precons/:file → the deck with cards and its decklist `text` for POST /api/collection/import-list.
+  router.get("/api/precons", ({ query }) => searchPrecons(app.db, query.get("q") ?? "", { limit: Number(query.get("limit")) || 30 }));
+  router.get("/api/precons/:file", ({ params }) => preconDeck(app.db, params.file));
 
   router.post("/api/decks", async ({ req, res }) => {
     const body = await readJson(req);

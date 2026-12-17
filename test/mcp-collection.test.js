@@ -97,7 +97,7 @@ describe("mcp-collection.js", () => {
   test("lists exactly the documented, non-destructive tools", async () => {
     const { result } = await mcp.request("tools/list", {});
     const names = result.tools.map((t) => t.name).sort();
-    assert.deepEqual(names, ["add_to_wishlist", "check_owned", "collection_overview", "commander_staples", "compare_to_meta", "deck_gaps", "edit_copies", "evaluate_deck", "get_card", "get_cards", "get_deck", "get_deck_history", "get_rulings", "list_binders", "list_decks", "list_wishlist", "meta_decks", "owned_combos", "recent_cards", "rules_lookup", "save_deck", "search_collection", "shopping_list", "simulate_deck", "update_deck_notes"]);
+    assert.deepEqual(names, ["add_to_wishlist", "check_owned", "collection_overview", "commander_staples", "compare_to_meta", "deck_gaps", "edit_copies", "evaluate_deck", "get_card", "get_cards", "get_deck", "get_deck_history", "get_rulings", "list_binders", "list_decks", "list_wishlist", "meta_decks", "owned_combos", "precon_decks", "recent_cards", "rules_lookup", "save_deck", "search_collection", "shopping_list", "simulate_deck", "update_deck_notes"]);
     for (const t of result.tools) {
       assert.equal(typeof t.description, "string");
       assert.equal(t.inputSchema?.type, "object", `${t.name} needs an object inputSchema`);
@@ -389,6 +389,12 @@ describe("mcp-collection.js edit_copies", () => {
       [ID.counterspell, 1, { binder: "Blue" }],
       [ID.counterspell7ed, 2, { binder: "Blue" }],
     ]);
+    // MTGJSON offline: one precon cached (the index and its list), as after an earlier fetch.
+    const cache = ctx.db.prepare("INSERT INTO web_cache (key, payload, fetched_at) VALUES (?, ?, ?)");
+    cache.run("mtgjson:decklist", JSON.stringify([{ file: "Sparks_TST", name: "Sparks", code: "TST", set_name: "Test Commander", type: "Commander Deck", released: "2026-11-13" }]), "2000-01-01T00:00:00.000Z");
+    cache.run("mtgjson:deck:Sparks_TST", JSON.stringify([
+      { name: "Sol Ring", quantity: 1, board: "main", set: "c21", collector_number: "263", finish: "normal" },
+      { name: "Serra Angel", quantity: 2, board: "main", set: "dmu", collector_number: "33", finish: "foil" }]), "2000-01-01T00:00:00.000Z");
     mcp = startServer(ctx.file, { nodeArgs: [OFFLINE] });
     await mcp.request("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "0" } });
   });
@@ -440,6 +446,12 @@ describe("mcp-collection.js edit_copies", () => {
     const staples = await mcp.call("commander_staples", { commander: "Atraxa, Praetors' Voice" });
     assert.equal(staples.isError, true);
     assert.match(staples.text, /EDHREC not reachable/);
+    // Precons: MTGJSON unreachable → the cached index and list, owned cards marked.
+    const precons = await mcp.call("precon_decks", { query: "test commander" });
+    assert.match(precons.text, /^1 precons match \(cached list, MTGJSON not reachable\):\nSparks_TST · Sparks · Test Commander \(TST\) · Commander Deck · 2026-11-13$/);
+    const sparks = await mcp.call("precon_decks", { deck: "sparks" });
+    assert.match(sparks.text, /: 3 cards, 1 of 2 different cards owned\.\nDeck\n1 Sol Ring \(C21\) 263 · owned\n2 Serra Angel \(DMU\) 33 \*F\*$/);
+    assert.equal((await mcp.call("precon_decks", { deck: "Nope" })).isError, true);
   });
 
   test("check_owned include_text adds the oracle text, also for not owned cards known locally", async () => {

@@ -139,6 +139,10 @@ same switch and settings).
   offline the copy bundled with scryfall-mcp is used.
 - **Scryfall** (see above): Tagger tags (`otag:` search), card rulings and new
   sets (`recent_cards`) through its public API.
+- **MTGJSON** (<https://mtgjson.com>, MIT-licensed data; the decklists are
+  Wizards of the Coast's): the official precon decklists for `precon_decks`
+  and Decks → Import decklist → Official precon; the deck index is re-read
+  daily, a deck's list is kept once fetched.
 
 ## Deck anchors (`lib/anchors.json`)
 

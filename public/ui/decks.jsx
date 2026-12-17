@@ -7,6 +7,54 @@
 const FORMATS = ["commander", "standard", "modern", "pioneer", "pauper", "legacy", "vintage", "brawl", "other"];
 const BOARD_LABEL = { commander: "Commander", main: "Main deck", side: "Sideboard", maybe: "Maybeboard" };
 
+/**
+ * "Official precon": search the WotC precons (GET /api/precons, MTGJSON) and pick one; onPick gets the
+ * deck with its decklist text (GET /api/precons/:file).
+ */
+function PreconPicker({ onPick }) {
+  const [q, setQ] = useState("");
+  const dq = useDebounced(q.trim(), 300);
+  const { data, error, loading } = useApi(dq ? `/api/precons?q=${encodeURIComponent(dq)}&limit=12` : null, [dq],
+    { error: (e) => `Could not load the precons: ${e.message}` });
+  const [busy, setBusy] = useState(null);
+  const [pickError, setPickError] = useState(null);
+  const pick = async (d) => {
+    setBusy(d.file);
+    setPickError(null);
+    try {
+      onPick(await api(`/api/precons/${encodeURIComponent(d.file)}`));
+    } catch (err) {
+      setPickError(`Could not load ${d.name}: ${err.message}`);
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <div className="stack">
+      <div className="field">
+        <label htmlFor="precon-q">Official precon</label>
+        <input id="precon-q" className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Deck or set name, e.g. Borg or Star Trek" autoComplete="off" />
+      </div>
+      <ErrorNotice error={error || pickError} />
+      {dq && data && (data.decks.length ? (
+        <div className="list" aria-label="Precons">
+          {data.decks.map((d) => (
+            <button key={d.file} type="button" className="list-row" style={{ gridTemplateColumns: "minmax(0, 1fr) auto" }} disabled={busy != null} onClick={() => pick(d)}>
+              <span className="main">
+                <span className="nm"><b>{d.name}</b></span>
+                <span className="sub">{d.set_name || d.code} · {d.type || "Deck"}</span>
+              </span>
+              <span className="end">{busy === d.file ? <span className="spinner" aria-hidden="true" /> : <span className="muted">{(d.released || "").slice(0, 4)}</span>}</span>
+            </button>
+          ))}
+          {data.total > data.decks.length && <p className="muted small" style={{ padding: "6px 12px" }}>{data.total - data.decks.length} more: type more words.</p>}
+        </div>
+      ) : <p className="muted small">No precon matches “{dq}”.</p>)}
+      {dq && loading && !data && <p className="muted small"><span className="spinner" aria-hidden="true" /> Searching…</p>}
+    </div>
+  );
+}
+
 function DeckImportForm({ onCreated, onCancel }) {
   const [name, setName] = useState("");
   const [format, setFormat] = useState("commander");
@@ -19,6 +67,17 @@ function DeckImportForm({ onCreated, onCancel }) {
   const [language, setLanguage] = useState("en");
   const [condition, setCondition] = useState("near_mint");
   const boxName = binder ?? (name.trim() ? `Deck box: ${name.trim()}`.slice(0, 100) : "");
+  const [precon, setPrecon] = useState(null); // the picked official precon (fills name, format, text)
+  const [showPrecons, setShowPrecons] = useState(false);
+  const pickPrecon = (p) => {
+    setPrecon(p);
+    setShowPrecons(false);
+    setName(p.name.slice(0, 200));
+    if (p.format) setFormat(p.format);
+    setText(p.text);
+    setOwned(true);
+    setBinder(null);
+  };
 
   const pickFile = async (e) => {
     const file = e.target.files?.[0];
@@ -57,6 +116,12 @@ function DeckImportForm({ onCreated, onCancel }) {
         <h2 id="deck-import-title">Import decklist</h2>
         <button type="button" className="btn ghost icon" aria-label="Close import form" onClick={onCancel}><Icon.close /></button>
       </div>
+      {showPrecons ? <PreconPicker onPick={pickPrecon} /> : (
+        <div className="row">
+          <button type="button" className="btn sm" onClick={() => setShowPrecons(true)}><Icon.search /> Official precon</button>
+          <span className="muted small">{precon ? `${precon.name} · ${precon.set_name || precon.code} · ${precon.count} cards` : "A deck you bought? Pick it, no typing."}</span>
+        </div>
+      )}
       <div className="row" style={{ alignItems: "flex-end" }}>
         <div className="field grow" style={{ flexBasis: 200 }}>
           <label htmlFor="deck-name">Name</label>

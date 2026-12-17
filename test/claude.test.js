@@ -183,8 +183,8 @@ describe("planner prompt", () => {
     assert.match(PLANNER_PROMPT, /Never list the whole deck/);
     assert.match(PLANNER_PROMPT, /no text before or between tool calls/);
     // 4049 chars with the v1.3.0 rules (get_cards, 600 characters, answer summary, workflow) + the commander-plan rule (#084)
-    // + the bracket names of 2026-12-14 (4476).
-    assert.ok(PLANNER_PROMPT.length < 4500, `prompt stays short (${PLANNER_PROMPT.length} chars)`);
+    // + the bracket names of 2026-12-14 (4476) + precon_decks (~4520).
+    assert.ok(PLANNER_PROMPT.length < 4550, `prompt stays short (${PLANNER_PROMPT.length} chars)`);
   });
 
   test("brackets: evaluate_deck before save_deck for a target bracket, the 2026-12-14 names, tutors and B1 rules", () => {
