@@ -98,6 +98,42 @@ describe("snapshots", () => {
     assert.deepEqual(top[1].binders, [{ binder: "Box", quantity: 1 }]);
   });
 
+  test("gain since added: ManaBox price for old copies, day price for new ones, oldest sold first; chart start-value line", () => {
+    // Sol Ring's ManaBox rows carry a purchase price (€1.00); Bolt foil has none → its first-day price (€5).
+    ctx.db.prepare("UPDATE collection SET purchase_price = 1, purchase_currency = 'EUR' WHERE scryfall_id = ?").run(ID.sol);
+    snapshotValue(ctx.db, { now: day(1) });
+    seedCollection(ctx.db, [[ID.serra, 3]]); // 3 × €0.10, added on day 3
+    snapshotValue(ctx.db, { now: day(3) });
+    setPrices(ctx.db, ID.sol, { eur: "2.00" });
+    setPrices(ctx.db, ID.lightning, { eur: "2.00", eur_foil: "7.00" });
+    setPrices(ctx.db, ID.serra, { eur: "0.30" });
+    ctx.db.prepare("UPDATE collection SET quantity = 1 WHERE scryfall_id = ?").run(ID.sol); // one sold today (not snapshotted yet): the kept one is the ManaBox-priced
+
+    const g = financeSummary(ctx.db, { now: day(10) }).gain;
+    // Sol 1 × (2 − 1) + Bolt 7 − 5 + Serra 3 × (0.30 − 0.10)
+    assert.deepEqual(g, { since: "2026-10-01", basis_eur: 6.3, value_eur: 9.9, gain_eur: 3.6, gain_pct: 57.14, copies: 5, unknown_copies: 0, purchase_copies: 1 });
+
+    const top = financeTop(ctx.db, { limit: 3, now: day(10) }).cards;
+    assert.deepEqual(top.map((t) => [t.name, t.gain]), [
+      ["Lightning Bolt", { gain_eur: 2, gain_pct: 40, basis_eur: 5, copies: 1, purchase_copies: 0, since: "2026-10-01" }],
+      ["Sol Ring", { gain_eur: 1, gain_pct: 100, basis_eur: 1, copies: 1, purchase_copies: 1, since: null }],
+      ["Serra Angel", { gain_eur: 0.6, gain_pct: 200, basis_eur: 0.1, copies: 3, purchase_copies: 0, since: "2026-10-03" }],
+    ]);
+
+    // The chart: what the copies held that day were worth when added (value − basis = gain).
+    const h = financeHistory(ctx.db, { days: 30, now: day(10) });
+    // Day 1: the sold Sol Ring's row is gone, so only the kept copy has a purchase price (1.50 + 1.00 + 5).
+    assert.deepEqual(h.points.map((p) => [p.day, p.value_eur, p.basis_eur]), [["2026-10-01", 8, 7.5], ["2026-10-03", 8.3, 7.8], ["2026-10-10", 9.9, 6.3]]);
+    assert.equal(h.points.at(-1).gain_eur, g.gain_eur, "the chart's last point is the headline gain");
+
+    // A card without any price on its day has no known start value: left out, counted as unknown.
+    seedCollection(ctx.db, [[ID.counterspell, 1]]);
+    setPrices(ctx.db, ID.counterspell, {});
+    snapshotValue(ctx.db, { now: day(11) });
+    setPrices(ctx.db, ID.counterspell, { eur: "1.00" });
+    assert.equal(financeSummary(ctx.db, { now: day(12) }).gain.unknown_copies, 1);
+  });
+
   test("card_history stores changes only; a sold card gets a 0 row; state per day", () => {
     snapshotValue(ctx.db, { now: day(1) });
     const n1 = ctx.db.prepare("SELECT COUNT(*) AS n FROM card_history").get().n;

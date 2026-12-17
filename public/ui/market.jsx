@@ -16,14 +16,19 @@ const fmtDay = (day) => {
 const WISH_FINISH = [["", "Any finish"], ["normal", "Non-foil"], ["foil", "Foil"], ["etched", "Etched"]];
 const WISH_PRIORITY = [["high", "High"], ["normal", "Normal"], ["low", "Low"]];
 
-/** Value over time: area + 2 px line, crosshair on hover/tap; the readout line above names the picked day. */
+/**
+ * Value over time: area + 2 px line, and a dashed line for what the cards were worth when they were added
+ * (basis_eur): the gap between the two is the gain. Crosshair on hover/tap; the readout names the picked day.
+ */
 function ValueChart({ points }) {
   const [pick, setPick] = useState(null);
   const pts = asList(points);
   if (pts.length < 2) return null;
   const W = 320, H = 150, top = 10, bottom = 128;
   const vals = pts.map((p) => Number(p.value_eur) || 0);
-  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const hasBasis = pts.every((p) => p.basis_eur != null);
+  const basis = hasBasis ? pts.map((p) => Number(p.basis_eur) || 0) : [];
+  let lo = Math.min(...vals, ...basis), hi = Math.max(...vals, ...basis);
   if (hi - lo < 1) { lo -= 0.5; hi += 0.5; }
   const pad = (hi - lo) * 0.08;
   lo = Math.max(0, lo - pad); hi += pad;
@@ -31,7 +36,9 @@ function ValueChart({ points }) {
   const y = (v) => bottom - ((v - lo) / (hi - lo)) * (bottom - top);
   const line = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(vals[i]).toFixed(1)}`).join("");
   const area = `${line}L${W},${bottom}L0,${bottom}Z`;
+  const basisLine = hasBasis ? pts.map((p, k) => `${k ? "L" : "M"}${x(k).toFixed(1)},${y(basis[k]).toFixed(1)}`).join("") : null;
   const i = pick ?? pts.length - 1;
+  const gain = hasBasis ? Math.round((vals[i] - basis[i]) * 100) / 100 : null;
   const onMove = (e) => {
     const r = e.currentTarget.getBoundingClientRect();
     if (!r.width) return;
@@ -41,7 +48,7 @@ function ValueChart({ points }) {
     <figure className="stack value-chart" style={{ margin: 0, gap: 6 }}>
       <div className="row between small" aria-live="polite">
         <span className="muted">{fmtDay(pts[i].day)}{i === pts.length - 1 ? " (now)" : ""}</span>
-        <b>{fmtEur(vals[i])}</b>
+        <span><b>{fmtEur(vals[i])}</b>{hasBasis && <> · <b className={signClass(gain)}>{fmtSigned(gain)}</b> since added</>}</span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Collection value from ${fmtDay(pts[0].day)} (${fmtEur(vals[0])}) to ${fmtDay(pts.at(-1).day)} (${fmtEur(vals.at(-1))})`}
         onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setPick(null)}>
@@ -49,6 +56,7 @@ function ValueChart({ points }) {
         <line x1="0" x2={W} y1={bottom + 0.5} y2={bottom + 0.5} stroke="var(--border)" />
         <path d={area} fill="var(--accent-soft)" />
         <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        {basisLine && <path d={basisLine} fill="none" stroke="var(--muted)" strokeWidth="1.5" strokeDasharray="4 3" strokeLinejoin="round" />}
         <line x1={x(i)} x2={x(i)} y1={top} y2={bottom} stroke="var(--muted)" strokeWidth="1" />
         <circle cx={x(i)} cy={y(vals[i])} r="4.5" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2" />
         <text x="2" y={top + 13} fontSize="11" fill="var(--muted)">{fmtEur(hi)}</text>
@@ -56,6 +64,12 @@ function ValueChart({ points }) {
         <text x="0" y={H - 4} fontSize="11" fill="var(--muted)">{fmtDay(pts[0].day)}</text>
         <text x={W} y={H - 4} fontSize="11" fill="var(--muted)" textAnchor="end">{fmtDay(pts.at(-1).day)}</text>
       </svg>
+      {hasBasis && (
+        <figcaption className="row small muted" style={{ gap: 14 }}>
+          <span><span aria-hidden="true" style={{ color: "var(--accent)" }}>━</span> Value</span>
+          <span><span aria-hidden="true">┅</span> Worth when added (the gap is your gain)</span>
+        </figcaption>
+      )}
     </figure>
   );
 }
@@ -108,7 +122,19 @@ function ValueOverview({ dataVersion, onOpenCard }) {
           <span className="k" id="value-total">Collection value</span>
           <span className="v">{fmtEur(sum.value_eur)}</span>
           <span className="small muted">{plural(sum.copies, "copy", "copies")}{sum.unpriced_copies ? ` · ${plural(sum.unpriced_copies, "copy", "copies")} without € price` : ""}</span>
+          {sum.gain && sum.gain.copies > 0 && (
+            <span className="small">
+              <b className={signClass(sum.gain.gain_eur)}>{fmtSigned(sum.gain.gain_eur)}</b>
+              {sum.gain.gain_pct != null && <span className={signClass(sum.gain.gain_eur)}> ({sum.gain.gain_pct > 0 ? "+" : sum.gain.gain_pct < 0 ? "−" : "±"}{Math.abs(sum.gain.gain_pct).toFixed(1)}%)</span>}
+              <span className="muted"> since added (worth {fmtEur(sum.gain.basis_eur)} then)</span>
+            </span>
+          )}
         </div>
+        {sum.gain && sum.gain.copies > 0 && (
+          <p className="small muted" style={{ margin: 0 }}>
+            Gain = today's price minus the price on the day a card came in. Cards older than {fmtDay(sum.gain.since)} use their ManaBox purchase price, else the {fmtDay(sum.gain.since)} price.
+          </p>
+        )}
         <div className="change-tiles" role="group" aria-label="Value change">
           {CHANGE_PERIODS.map(([k, label]) => (
             <button key={k} type="button" className="stat change-tile" aria-pressed={sel === k} disabled={!ch[k]} onClick={() => setPeriod(k)}>
@@ -193,6 +219,11 @@ function ValueOverview({ dataVersion, onOpenCard }) {
                   <span className="end">
                     <b>{fmtEur(t.price_eur)}</b>
                     {t.quantity > 1 && <span className="muted">{t.quantity}× = {fmtEur(t.value_eur)}</span>}
+                    {t.gain?.copies > 0 && (
+                      <span className={signClass(t.gain.gain_eur)} title={`Added at ${fmtEur(t.gain.basis_eur)} each${t.gain.since ? ` (${fmtDay(t.gain.since)})` : " (ManaBox price)"}`}>
+                        {fmtSigned(t.gain.gain_eur)}{t.gain.gain_pct != null && t.gain.gain_eur !== 0 ? ` ${t.gain.gain_pct > 0 ? "+" : "−"}${Math.abs(t.gain.gain_pct).toFixed(0)}%` : ""}
+                      </span>
+                    )}
                   </span>
                 </button>
               ))}

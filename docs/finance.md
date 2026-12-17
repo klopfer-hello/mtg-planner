@@ -16,16 +16,24 @@ with only a USD price counts as "without € price", never as dollars.
 <img src="img/market.webp" width="260" alt="Market tab: collection value over time">
 
 - **Collection value** at the top: every owned copy at its finish's price.
+- **Since added:** how much your cards gained or lost since they came into
+  the collection, in € and %. Each copy counts from its price on the day it
+  was added. Cards you already had when the history started use their
+  ManaBox purchase price (unless it is more than 5× off that day's price,
+  which is usually a typo), else that first day's price. When you sell or
+  remove copies, the oldest go first. Cards without a price on the day they
+  came in are left out.
 - **Today / 7 days / 30 days:** how much the value changed. Tap one to see why:
   - **Added cards:** new copies, at today's price.
   - **Removed cards:** copies that are gone (sold, deleted), at their old price.
   - **Price changes:** the market moving on the cards you kept.
 - **Over time:** a chart of the daily value (30 days, 90 days, 1 year, all).
-  Tap or move over it to read a day.
+  The dashed line is what those cards were worth when you added them: the gap
+  between the two lines is your gain. Tap or move over it to read a day.
 - **Price moves:** the biggest risers and fallers among cards you held the
   whole time (7 or 30 days), by euros gained or lost.
 - **Most valuable:** your 20 most expensive printings (per copy), with the
-  binders they are in.
+  binders they are in and their gain since added.
 - **Value per binder** and **per rarity**.
 
 **History starts the day you install (or update to) this version.** The app
@@ -93,10 +101,10 @@ All JSON, all `GET` unless noted.
 
 | Endpoint | Returns |
 | --- | --- |
-| `/api/finance/summary` | `{today, history_start, value_eur, copies, printings, unpriced_copies, changes{today, d7, d30}, binders[], rarities[]}`. Each change is `null` until the history reaches that far back, else `{from_day, value_from_eur, change_eur, added_eur, removed_eur, price_eur, added_copies, removed_copies}`. |
-| `/api/finance/history?days=90` | `{days, from_day, today, history_start, points[{day, value_eur, copies}]}`; the last point is the live value. |
+| `/api/finance/summary` | `{today, history_start, value_eur, copies, printings, unpriced_copies, changes{today, d7, d30}, gain, binders[], rarities[]}`. `gain` (null before the first snapshot) = `{since, basis_eur, value_eur, gain_eur, gain_pct, copies, unknown_copies, purchase_copies}` (copies with a known start value; `purchase_copies` of them use the ManaBox price). Each change is `null` until the history reaches that far back, else `{from_day, value_from_eur, change_eur, added_eur, removed_eur, price_eur, added_copies, removed_copies}`. |
+| `/api/finance/history?days=90` | `{days, from_day, today, history_start, points[{day, value_eur, copies, gain_eur, basis_eur}]}`; the last point is the live value; `gain_eur` = gain since added of the cards held that day, `basis_eur` = `value_eur − gain_eur`. |
 | `/api/finance/movers?days=7&limit=10` | `{from_day, available, risers[], fallers[]}`; each `{scryfall_id, name, set_code, collector_number, finish, held, from_eur, to_eur, change_eur, change_total_eur, change_pct}`. |
-| `/api/finance/top?limit=20` | `{cards[{scryfall_id, name, set_code, collector_number, finish, quantity, price_eur, value_eur, binders[{binder, quantity}]}]}`. |
+| `/api/finance/top?limit=20` | `{cards[{scryfall_id, name, set_code, collector_number, finish, quantity, price_eur, value_eur, binders[{binder, quantity}], gain{gain_eur, gain_pct, basis_eur (per copy), copies, purchase_copies, since (null = ManaBox price)}}]}`. |
 | `/api/finance/card/:scryfall_id?finish=normal` | `{points[{day, quantity, eur}]}`: the stored changes of one printing. |
 | `/api/wishlist` | `{items[], totals{items, to_buy, to_buy_eur, unpriced, got_it, below_max}}`. Items: `{id, name, oracle_id, scryfall_id, any_printing, finish, language, quantity, max_price_eur, note, priority, source, price_eur, owned, got_it, to_buy, cost_eur, below_max, ...}`. |
 | `POST /api/wishlist` | Body `{scryfall_id | oracle_id | name (+ set, collector_number), any_printing?, finish?, language?, quantity?, max_price_eur?, note?, priority? (high/normal/low)}`. `201 {item, merged:false}`, or `200 {item, merged:true}` when the same card was already on the list (quantity added). |
